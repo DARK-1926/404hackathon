@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/assets/port.css">
 </head>
 <body class="quay">
+<script>try { if (sessionStorage.getItem("arrive")) { sessionStorage.removeItem("arrive"); document.body.classList.add("arrive"); } } catch (e) {}</script>
 <header class="mast"><p class="mast__port"><span aria-hidden="true">⚓</span> Port of 404</p>
 <nav aria-label="Quays" class="quay__nav"><a href="/">Harbour</a><a href="/timetable">Timetable</a><a href="/lighthouse">Lighthouse</a><a href="/about">About</a></nav></header>
 <main class="quay__main">

@@ -64,7 +64,7 @@ window.PORT_I18N = {
     soundOff: "Sonido apagado", soundOn: "Sonido encendido",
     title: "Ningún ferry llega a este muelle.",
     plain1: "La página", plain2: "no existe en este sitio. Puede que el enlace sea antiguo o que haya un error en la dirección.",
-    home: "Llévame al inicio", guessPre: "¿Quisiste decir", back: "Volver atrás",
+    home: "Llévame al inicio", guessPre: "Quizá buscabas", back: "Volver atrás",
     boardH: "Travesías de esta noche", radioH: "Receptor del puerto",
     radioHint: "O sintoniza la radio del puerto en 40.4 para saber adónde fue el último ferry", logH: "Bitácora del puerto", logHint: "Tres cosas se esconden en este puerto: una en el dial, una en el muelle, una para los curiosos.",
     tunerLabel: "Frecuencia", radioHelp: "Usa las flechas para sintonizar. La emisión aparece abajo como texto.",
@@ -172,7 +172,7 @@ window.PORT_SEANCE = {
   },
   es: {
     title: "Esta página ha fallecido.",
-    home: "Llévame al inicio", guessPre: "¿Quisiste decir",
+    home: "Llévame al inicio", guessPre: "Quizá buscabas",
     intro: ["Viniste buscando {path}.", "Esa página ha fallecido.", "Pero algo de ella sigue aquí."],
     ask: "Pregúntale al espíritu adónde fue", hint: "O pon tu mano sobre la plancheta.",
     spells: "El espíritu deletrea", summon: ["Manos sobre la plancheta.", "Espíritu de {path}… ¿adónde fuiste?"],

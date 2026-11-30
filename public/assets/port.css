@@ -210,3 +210,8 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 36px; background: v
 .quay__board { margin: 24px 0; }
 .quay main { background: radial-gradient(ellipse at 20% 0%, rgba(255,92,97,.12), transparent 60%); }
 kbd { border: 1px solid var(--bone-dim); padding: 0 5px; border-radius: 3px; font-family: var(--mono); }
+
+/* arriving through the lens from the séance */
+.arrive::after { content: ""; position: fixed; inset: 0; z-index: 50; background: #fffaf0; pointer-events: none; animation: arriveFade 1.5s ease-out forwards; }
+@keyframes arriveFade { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .arrive::after { display: none; } }

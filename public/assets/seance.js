@@ -457,8 +457,9 @@ document.addEventListener("keydown", async (e) => {
 $("#follow").addEventListener("click", (e) => {
   if (reduced) return;
   e.preventDefault(); state = "leaving";
-  document.body.classList.add("is-leaving"); gl?.snuff(); sound.snuff();
-  setTimeout(() => (location.href = $("#follow").href), 1000);
+  document.body.classList.add("is-leaving"); gl?.snuff(); sound.snuff(); sound.swell(); gl?.pull();
+  try { sessionStorage.setItem("arrive", "1"); } catch {}
+  setTimeout(() => (location.href = $("#follow").href), gl ? 2150 : 700);
 });
 
 /* ================= 10. WebGL: the room ================= */
@@ -628,7 +629,11 @@ function startGL() {
   let wispI = 0, wispAcc = 0;
   gl = { glide, pan: () => { v3.copy(planchette.position).project(camera); return v3.x; }, flare: (k) => { flareAt(k); burn(k); shake = 1; jolt = 1; }, grip: (v) => { gripped = v; },
     dip: () => { dipAt = t0; }, reveal: () => { revealAt = t0; },
-    snuff: () => { snuffed = true; candles.forEach((c, i) => c.puffs.forEach((p, k) => { p.t = -k * 0.12 - i * 0.05; })); } };
+    snuff: () => { snuffed = true; candles.forEach((c, i) => c.puffs.forEach((p, k) => { p.t = -k * 0.12 - i * 0.05; })); },
+    pull: () => { leaveAt = t0; leaveFrom.copy(camPos); leaveLook.copy(camLook); } };
+  // the exit shot: you are pulled down through the planchette's lens
+  let leaveAt = -1; const leaveFrom = new THREE.Vector3(), leaveLook = new THREE.Vector3(), v3c = new THREE.Vector3();
+  const portal = document.createElement("div"); portal.className = "portal"; portal.setAttribute("aria-hidden", "true"); document.body.append(portal);
   scene_el.addEventListener("pointermove", (e) => { const hit = state === "idle" && toWorld(e.clientX, e.clientY); hoverWant = hit && hit.distanceTo(planchette.position) < 0.75 ? 1 : 0; });
   let hoverWant = 0;
   // smoothed camera state
@@ -714,6 +719,25 @@ function startGL() {
       if (!camReady || reduced) { camPos.copy(wantPos); camLook.copy(wantLook); camReady = true; }
       camPos.lerp(wantPos, 1 - Math.exp(-dt * (state === "leaving" ? 1.4 : 1.8)));
       camLook.lerp(wantLook, 1 - Math.exp(-dt * 2.6));
+      if (state === "leaving" && leaveAt > -1) {
+        const u = t0 - leaveAt, lens = v3a.copy(planchette.position).setY(TOP + 0.1);
+        const anti = v3b.copy(leaveFrom).add(v3c.set(0, 0.6, 0.5));
+        if (u < 0.7) { // a breath back: rise a little and turn to the lens
+          const e = Math.sin((u / 0.7) * Math.PI / 2);
+          camPos.lerpVectors(leaveFrom, anti, e); camLook.lerpVectors(leaveLook, lens, e);
+        } else { // the plunge: accelerate into the hole, twist, stretch the lens wide
+          const k = Math.min(1, (u - 0.7) / 1.15), e = k * k * k;
+          camPos.lerpVectors(anti, v3c.copy(lens).add(v3.set(0, 0.06, 0.002)), e);
+          camLook.copy(lens).add(v3.set(0, -0.4 * k, 0));
+          const r = k * k * 4.2;
+          camera.up.set(Math.sin(r) * k, 1 - k, -Math.cos(r) * k).normalize();
+          const f = baseFov + 80 * e; if (Math.abs(camera.fov - f) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
+        }
+        v3.copy(lens).project(camera);
+        document.body.style.setProperty("--px", ((v3.x + 1) / 2 * 100).toFixed(1) + "%");
+        document.body.style.setProperty("--py", ((1 - v3.y) / 2 * 100).toFixed(1) + "%");
+        if (u > 1.45) document.body.classList.add("is-portal");
+      }
     }
     // smooth, decaying shake (no random jitter)
     camera.position.copy(camPos).add(v3.set(Math.sin(T * 38) * 0.03 * shake, Math.cos(T * 31) * 0.022 * shake, 0));

@@ -216,3 +216,17 @@ code { font-family: var(--mono); }
 .in-intro .msg, .in-intro .dock { opacity: 0; transform: translateY(10px); }
 .in-intro .ghost-hand { display: none; }
 @media (prefers-reduced-motion: reduce) { .lids { display: none; } }
+
+/* ---------- exit: the lens swallows you ---------- */
+.portal { position: fixed; inset: 0; z-index: 29; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), #fffaf0 0, #ffe2b0 9%, rgba(255,170,90,.75) 22%, rgba(255,120,50,0) 46%);
+  transform: scale(.15); transform-origin: var(--px, 50%) var(--py, 50%); }
+.is-portal .portal { opacity: 1; transform: scale(7); transition: transform .7s cubic-bezier(.7,0,.9,.4), opacity .15s; }
+.is-portal .portal::after { content: ""; position: absolute; inset: 0; background: #fffaf0; opacity: 0; animation: whiteout .7s .35s forwards; }
+@keyframes whiteout { to { opacity: 1; } }
+
+/* ---------- custom cursors: a planchette, and a lit candle on things you can press ---------- */
+html, body, .scene { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2c5 2 9 8 9 15 0 6-4 11-9 11S7 23 7 17C7 10 11 4 16 2z' fill='%23efe2c8' stroke='%232a1308' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='15' r='3.6' fill='%23ffb45e' stroke='%232a1308' stroke-width='1.4'/%3E%3C/svg%3E") 16 2, auto; }
+a, button, [role="button"], input[type="submit"], .lang button, .mute { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z' fill='%23ffb45e' stroke='%23fff3d6' stroke-width='1.2'/%3E%3Cpath d='M16 7c1 2 2 3 2 4.5a2 2 0 0 1-4 0C14 10 15 9 16 7z' fill='%23fff8e6'/%3E%3Crect x='12' y='17' width='8' height='13' rx='1.5' fill='%23efe2c8' stroke='%232a1308' stroke-width='1.4'/%3E%3C/svg%3E") 16 2, pointer; }
+input[type="text"], input:not([type]) { cursor: text; }
+.scene.is-possessed, .scene.is-possessed * { cursor: none; }
