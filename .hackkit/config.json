@@ -1,0 +1,11 @@
+{
+  "kitVersion": "0.8.4",
+  "mode": "strict",
+  "packs": [
+    "web"
+  ],
+  "autoCheckpoint": true,
+  "event": null,
+  "installedAt": "2026-11-30T09:13:25.343Z",
+  "updatedAt": "2026-11-30T09:13:25.362Z"
+}
