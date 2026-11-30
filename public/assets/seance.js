@@ -203,6 +203,8 @@ const sound = (() => {
       if (voice) u.voice = voice;
       u.lang = voice ? voice.lang : lang === "hi" ? "hi-IN" : lang === "es" ? "es-ES" : "en-GB";
       u.rate = slow ? 0.55 : 0.75; u.pitch = 0.45; u.volume = 1;
+      speechSynthesis.cancel(); // never let letters queue up behind the planchette
+      if (!slow) u.rate = 0.95;
       speechSynthesis.speak(u);
     } catch {}
   }
@@ -611,7 +613,7 @@ function startGL() {
     from.copy(planchette.position); goal.copy(spot(key));
     if (reduced) { planchette.position.copy(goal); return Promise.resolve(); }
     const dist = from.distanceTo(goal);
-    mv = { t: 0, dur: 0.55 + dist * 0.2, side: Math.random() < 0.5 ? -1 : 1, dist };
+    mv = { start: performance.now(), dur: 0.55 + dist * 0.2, side: Math.random() < 0.5 ? -1 : 1, dist };
     // safety net: if frames stop (hidden tab), still arrive
     return new Promise((res) => { arrive = res; setTimeout(() => { if (arrive === res) { arrive = null; mv = null; planchette.position.copy(goal); res(); } }, (mv.dur + 1.2) * 1000); });
   }
@@ -634,26 +636,87 @@ function startGL() {
   let camReady = false;
 
   /* --- loop --- */
+  /* --- the intro: fall, black out, wake up, stand up (any click or key skips it) --- */
+  const INTRO_END = 6.4, v3a = new THREE.Vector3(), v3b = new THREE.Vector3();
+  let introShift = 0, phase = "";
+  const baseFov = camera.fov;
+  const lids = document.createElement("div"); lids.className = "lids"; lids.setAttribute("aria-hidden", "true");
+  lids.innerHTML = '<div class="lid lid--t"></div><div class="lid lid--b"></div>'; document.body.append(lids);
+  const WHERE = { en: "…where am I?", hi: "…मैं कहाँ हूँ?", es: "…¿dónde estoy?" };
+  function setPhase(p) {
+    if (p === phase) return; phase = p;
+    document.body.classList.toggle("is-falling", p === "fall");
+    document.body.classList.toggle("is-out", p === "out");
+    document.body.classList.toggle("is-waking", p === "wake");
+    document.body.classList.toggle("in-intro", p !== "done");
+    if (p === "out") shake = 1.6;
+    if (p === "wake") { subs.className = "subs"; subs.textContent = WHERE[lang] || WHERE.en; }
+    if (p === "done") say(t("intro"));
+  }
+  function introPhase(it) { setPhase(it < 1.5 ? "fall" : it < 2.7 ? "out" : it < 4.6 ? "wake" : it < INTRO_END - 0.6 ? "rise" : "done"); }
+  const skipIntro = (e) => {
+    if (phase === "done" || phase === "") return;
+    if (e && e.type === "keydown" && e.key === "Tab") { /* tabbing still skips, and lands on the skip link */ }
+    introShift = INTRO_END - (performance.now() - startedAt) / 1000;
+  };
+  addEventListener("pointerdown", skipIntro, true); addEventListener("keydown", skipIntro, true);
   const clock = new THREE.Clock(); const startedAt = performance.now(); let t0 = 0; const hand = $("#hand"); const v3 = new THREE.Vector3();
   function tick() {
     const dt = Math.min(0.05, clock.getDelta()); t0 = (performance.now() - startedAt) / 1000; const T = reduced ? 0 : t0;
-    // camera: a slow dolly-in, then it follows the planchette while the spirit has it
-    const intro = reduced ? 1 : Math.min(1, t0 / 5), e = intro * intro * (3 - 2 * intro);
-    par.x += (((pointer.x / innerWidth) - 0.5) - par.x) * Math.min(1, dt * 2.5);
-    par.y += (((pointer.y / innerHeight) - 0.5) - par.y) * Math.min(1, dt * 2.5);
-    wantPos.lerpVectors(cam.from, cam.pos, e); wantLook.copy(cam.look);
-    if (state === "possessed" || state === "listening" && mv) {
-      const f = 0.42; // track: look toward the planchette and lean in
-      wantLook.lerp(planchette.position, 0.6);
-      wantPos.add(v3.copy(planchette.position).sub(cam.look).multiplyScalar(f)).add(v3.set(0, -1.1, -0.9));
+    const it = reduced ? INTRO_END : t0 + introShift; // intro clock (skippable)
+    introPhase(it);
+    par.x += (((pointer.x / innerWidth) - 0.5) - par.x) * Math.min(1, dt * 2);
+    par.y += (((pointer.y / innerHeight) - 0.5) - par.y) * Math.min(1, dt * 2);
+    shake = Math.max(0, shake - dt * 2.2);
+    if (it < INTRO_END) {
+      // first person: fall from the dark, black out on the floor, wake, get up
+      const L = cam.look, P = cam.pos;
+      const floorPos = v3a.set(L.x + 1.7, 0.3, L.z + 3.7), floorLook = v3b.set(L.x + 0.1, 0.6, L.z + 0.2);
+      let roll = 0, fov = baseFov;
+      if (it < 1.5) {
+        const u = it / 1.5, e3 = u * u * u;
+        camPos.set(L.x + 0.4, 30, L.z + 1.2).lerp(v3.set(L.x + 1.1, 1.6, L.z + 2.6), e3);
+        camLook.set(L.x, 0, L.z);
+        roll = u * u * 6.5; fov = baseFov + 30 * (1 - u);
+        camera.up.set(Math.sin(roll), 0.25, -Math.cos(roll)).normalize();
+      } else {
+        if (it < 4.4) {
+          const w = Math.max(0, it - 2.7);
+          camPos.copy(floorPos).add(v3.set(0, Math.sin(w * 1.4) * 0.03, 0));
+          camLook.copy(floorLook).add(v3.set(Math.sin(w * 0.9) * 0.12, Math.sin(w * 0.7) * 0.05, 0));
+          roll = 0.6 - Math.min(1, w / 1.7) * 0.15;
+        } else {
+          const u = Math.min(1, (it - 4.4) / (INTRO_END - 4.4)), s = u * u * u * (u * (u * 6 - 15) + 10);
+          camPos.lerpVectors(floorPos, P, s).add(v3.set(0, Math.sin(u * Math.PI) * 0.5, 0));
+          camLook.lerpVectors(floorLook, L, s);
+          roll = 0.45 * (1 - s);
+        }
+        camera.up.set(Math.sin(roll), Math.cos(roll), 0);
+      }
+      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camReady = true;
+    } else {
+      camera.up.set(0, 1, 0);
+      if (camera.fov !== baseFov) { camera.fov = baseFov; camera.updateProjectionMatrix(); }
+      // clean tracking: one damped target, no jitter
+      wantPos.copy(cam.pos); wantLook.copy(cam.look);
+      const tracking = state === "possessed" || (state === "listening" && mv);
+      if (tracking) {
+        wantLook.lerp(planchette.position, 0.45);
+        wantPos.add(v3.copy(planchette.position).sub(cam.look).multiplyScalar(0.3)).add(v3.set(0, -0.8, -0.7));
+      }
+      if (state === "leaving") { wantLook.copy(planchette.position); wantPos.lerp(planchette.position, 0.35); }
+      if (!reduced) {
+        const k = tracking ? 0.2 : 1;
+        wantPos.add(v3.set(par.x * 0.6 * k, -par.y * 0.3 * k, 0));
+        if (!tracking) wantPos.add(v3.set(Math.sin(T * 0.21) * 0.06, Math.sin(T * 0.17) * 0.04, 0));
+      }
+      if (!camReady || reduced) { camPos.copy(wantPos); camLook.copy(wantLook); camReady = true; }
+      camPos.lerp(wantPos, 1 - Math.exp(-dt * (state === "leaving" ? 1.4 : 1.8)));
+      camLook.lerp(wantLook, 1 - Math.exp(-dt * 2.6));
     }
-    if (state === "leaving") { wantLook.copy(planchette.position); wantPos.lerp(planchette.position, 0.35); }
-    if (!reduced) wantPos.add(v3.set(par.x * 0.6, -par.y * 0.3, 0)).add(v3.set(Math.sin(T * 0.21) * 0.08, Math.sin(T * 0.17) * 0.05, 0));
-    if (!camReady || reduced) { camPos.copy(wantPos); camLook.copy(wantLook); camReady = true; }
-    const ease = 1 - Math.exp(-dt * (state === "leaving" ? 1.6 : 2.2));
-    camPos.lerp(wantPos, ease); camLook.lerp(wantLook, ease);
-    shake = Math.max(0, shake - dt * 2.5);
-    camera.position.copy(camPos).add(v3.set((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
+    // smooth, decaying shake (no random jitter)
+    camera.position.copy(camPos).add(v3.set(Math.sin(T * 38) * 0.03 * shake, Math.cos(T * 31) * 0.022 * shake, 0));
     camera.lookAt(camLook);
     // candles light one by one, then flicker; they dip when the spirit arrives and lean toward the planchette
     const dd = t0 - dipAt;
@@ -662,7 +725,7 @@ function startGL() {
     const pv = Math.hypot(vel.x, vel.z);
     candles.forEach((c, i) => {
       if (snuffed) c.on = Math.max(0, c.on - dt * 4);
-      else c.on = (reduced ? 1 : Math.min(1, Math.max(0, (t0 - 0.6 - i * 0.35) / 0.7))) * dipMul;
+      else { const ii = t0 + introShift; c.on = (reduced ? 1 : ii < 1.5 ? 0.75 : Math.min(1, Math.max(0, (ii - 2.6 - i * 0.28) / 0.6))) * dipMul; }
       c.puffs.forEach((p) => {
         if (p.t < -50) return;
         p.t += dt;
@@ -685,8 +748,7 @@ function startGL() {
     if (!reduced) {
       prevPos.copy(planchette.position);
       if (mv) {
-        mv.t += dt / mv.dur;
-        const u = Math.min(1, mv.t), s = u * u * u * (u * (u * 6 - 15) + 10); // smootherstep
+        const u = Math.min(1, (performance.now() - mv.start) / 1000 / mv.dur), s = u * u * u * (u * (u * 6 - 15) + 10); // smootherstep
         planchette.position.lerpVectors(from, goal, s);
         // arc sideways a little, and tremble mid-move
         const dir = v3.copy(goal).sub(from); const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
@@ -755,7 +817,10 @@ function startGL() {
 /* ================= 11. Start ================= */
 applyLang();
 const scene = $("#scene");
-if (reduced) scene.classList.remove("is-intro");
-else { setTimeout(() => scene.classList.remove("is-intro"), 300); say(t("intro")); }
-try { THREE = await import(THREE_URL); await Promise.race([document.fonts ? document.fonts.load("700 100px Cinzel") : 0, sleep(1500)]); startGL(); } catch (err) { console.warn("No WebGL: the séance continues in text.", err); $("#gl").hidden = true; }
+scene.classList.remove("is-intro");
+if (!reduced) document.body.classList.add("in-intro", "is-falling");
+// safety: if three.js is slow or blocked, never keep the way home hidden
+setTimeout(() => { if (!gl) { document.body.classList.remove("in-intro", "is-falling", "is-out", "is-waking"); say(t("intro")); } }, 4000);
+try { THREE = await import(THREE_URL); await Promise.race([document.fonts ? document.fonts.load("700 100px Cinzel") : 0, sleep(1500)]); startGL(); }
+catch (err) { console.warn("No WebGL: the séance continues in text.", err); $("#gl").hidden = true; document.body.classList.remove("in-intro", "is-falling"); say(t("intro")); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
