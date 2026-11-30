@@ -160,13 +160,19 @@ const sound = (() => {
     const g = ctx.createGain(), now = ctx.currentTime; g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     s.connect(f).connect(g).connect(master); s.start(now); s.stop(now + dur + 0.02);
   }
-  function bell(freq = 220) {
+  function panTo(node, pan) {
+    if (!ctx.createStereoPanner) return node;
+    const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan || 0)); node.connect(p); return p;
+  }
+  function bell(freq = 220, pan = 0) {
     if (!on || !ctx) return;
     const now = ctx.currentTime;
+    const bus = ctx.createGain(); bus.gain.value = 1;
+    const out = panTo(bus, pan); out.connect(master); out.connect(wet);
     [[1, 0.16, 3.5], [2.01, 0.07, 2.4], [2.76, 0.05, 1.8], [5.4, 0.025, 0.9]].forEach(([m, v, d]) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = freq * m; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + d);
-      o.connect(g); g.connect(master); g.connect(wet); o.start(now); o.stop(now + d + 0.1);
+      o.connect(g); g.connect(bus); o.start(now); o.stop(now + d + 0.1);
     });
     // a low knock under it, like the planchette tapping the board
     const k = ctx.createOscillator(), kg = ctx.createGain(); k.frequency.setValueAtTime(90, now); k.frequency.exponentialRampToValueAtTime(40, now + 0.25);
@@ -225,7 +231,44 @@ const sound = (() => {
     if (on && ctx) { const now = ctx.currentTime; thump(now, 0.5); thump(now + 0.2, 0.32); }
     heartT = setTimeout(beat, 60000 / bpm);
   }
-  function heart(v) { heartOn = v; clearTimeout(heartT); if (v) { bpm = 62; beat(); } }
+  // many voices whispering around you (filtered noise, panned at random)
+  let whisperT = null;
+  function ghostWhisper() {
+    if (!heartOn) return;
+    if (on && ctx) {
+      const now = ctx.currentTime, dur = 0.35 + Math.random() * 0.7;
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf(1.2, false);
+      const f1 = ctx.createBiquadFilter(); f1.type = "bandpass"; f1.frequency.value = 1800 + Math.random() * 2600; f1.Q.value = 5;
+      const am = ctx.createGain(); am.gain.value = 0;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 7 + Math.random() * 9; const lg = ctx.createGain(); lg.gain.value = 0.5; lfo.connect(lg).connect(am.gain); lfo.start(now); lfo.stop(now + dur);
+      const env = ctx.createGain(); env.gain.setValueAtTime(0.0001, now); env.gain.exponentialRampToValueAtTime(0.09, now + dur * 0.3); env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      const out = panTo(env, Math.random() * 1.6 - 0.8);
+      s.connect(f1).connect(am).connect(env); out.connect(wet); out.connect(master);
+      s.start(now); s.stop(now + dur + 0.05);
+    }
+    whisperT = setTimeout(ghostWhisper, 500 + Math.random() * 1100);
+  }
+  function heart(v) { heartOn = v; clearTimeout(heartT); clearTimeout(whisperT); if (v) { bpm = 62; beat(); ghostWhisper(); } }
+  // the reveal: a ghost choir (sawtooth through vowel formants) and a deep boom
+  function choir() {
+    if (!on || !ctx) return;
+    const now = ctx.currentTime;
+    const bus = ctx.createGain(); bus.gain.setValueAtTime(0.0001, now); bus.gain.exponentialRampToValueAtTime(0.12, now + 1.4); bus.gain.setValueAtTime(0.12, now + 2.6); bus.gain.exponentialRampToValueAtTime(0.0001, now + 5.5);
+    bus.connect(wet); bus.connect(master);
+    [[220, -8], [261.6, 6], [329.6, -5], [440, 4], [523.3, -3]].forEach(([fr, det]) => {
+      const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = fr; o.detune.value = det;
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5 + Math.random(); vg.gain.value = 6; vib.connect(vg).connect(o.detune); vib.start(now); vib.stop(now + 5.6);
+      [[730, 0.6], [1090, 0.35], [2440, 0.12]].forEach(([ff, gv]) => {
+        const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = ff; bp.Q.value = 9;
+        const g = ctx.createGain(); g.gain.value = gv; o.connect(bp).connect(g).connect(bus);
+      });
+      o.start(now); o.stop(now + 5.6);
+    });
+    const b = ctx.createOscillator(), bg = ctx.createGain();
+    b.frequency.setValueAtTime(60, now); b.frequency.exponentialRampToValueAtTime(28, now + 1.6);
+    bg.gain.setValueAtTime(0.0001, now); bg.gain.exponentialRampToValueAtTime(0.7, now + 0.02); bg.gain.exponentialRampToValueAtTime(0.0001, now + 2);
+    b.connect(bg); bg.connect(master); bg.connect(wet); b.start(now); b.stop(now + 2.1);
+  }
   function quicken() { bpm = Math.min(118, bpm + 10); }
   function fwoomp() { // the candles flare
     if (!on || !ctx) return;
@@ -243,7 +286,7 @@ const sound = (() => {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.2, now + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
     s.connect(f).connect(g); g.connect(master); g.connect(wet); s.start(now); s.stop(now + 1.2);
   }
-  return { toggle, bell, swell, scrape, whisper, heart, quicken, fwoomp, snuff: snuffSnd, get on() { return on; } };
+  return { toggle, bell, swell, scrape, whisper, heart, quicken, fwoomp, choir, snuff: snuffSnd, get on() { return on; } };
 })();
 const ICON_ON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const ICON_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
@@ -254,6 +297,8 @@ function renderMute() {
   m.setAttribute("aria-label", t(sound.on ? "soundOn" : "soundOff"));
 }
 $("#mute").addEventListener("click", () => sound.toggle());
+let userMuted = false;
+$("#mute").addEventListener("click", () => { if (!sound.on) userMuted = true; });
 
 /* ================= 7. Possessed tab ================= */
 const baseTitle = document.title;
@@ -337,9 +382,10 @@ async function go(key) {
   else await sleep(reduced ? 300 : 900);
 }
 // Everything that marks a letter happens on the same frame the planchette lands.
-const SCALE = [220, 261.6, 293.7, 329.6, 392, 440];
+const SCALE = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784, 880, 1046.5];
+let note = 0;
 function hit(key) {
-  sound.bell(SCALE[key.charCodeAt(0) % SCALE.length]);
+  sound.bell(key === "YES" ? 164.8 : SCALE[Math.min(SCALE.length - 1, note++)], gl ? gl.pan() : 0);
   sound.fwoomp(); sound.quicken();
   gl?.flare(key);
   if (key.length === 1) {
@@ -354,7 +400,9 @@ async function summon() {
   $("#scene").classList.add("is-possessed");
   $("#ask").hidden = true; $("#hint").hidden = true;
   possessTab(t("possessed"));
+  if (!sound.on && !userMuted) sound.toggle(); // the visitor clicked to summon: sound may start now
   gl?.grip(true); gl?.dip(); sound.swell(); sound.heart(true);
+  $("#scene").classList.add("is-cinema");
   $("#scene").classList.add("is-arriving"); setTimeout(() => $("#scene").classList.remove("is-arriving"), 2400);
   say(t("summon"));
   await sleep(reduced ? 600 : 2100);
@@ -369,8 +417,10 @@ async function summon() {
   }
   live.textContent = "/" + word.toLowerCase();
   sound.heart(false);
-  sound.whisper(word.toLowerCase(), true);
+  sound.choir();
+  setTimeout(() => sound.whisper(word.toLowerCase(), true), 700);
   gl?.reveal();
+  setTimeout(() => $("#scene").classList.remove("is-cinema"), 1800);
   $("#spelledWrap").classList.add("is-done");
   await go("CENTER");
   gl?.grip(false);
@@ -570,7 +620,11 @@ function startGL() {
   let snuffed = false;
   let shake = 0;
   let dipAt = -99, jolt = 0, revealAt = -99, flaredBack = false;
-  gl = { glide, flare: (k) => { flareAt(k); burn(k); shake = 1; jolt = 1; }, grip: (v) => { gripped = v; },
+  // ectoplasm: pale wisps shed by the planchette while the spirit moves it
+  const ectoTex = radial([[0, "rgba(220,240,255,.55)"], [0.45, "rgba(170,210,255,.16)"], [1, "rgba(150,190,255,0)"]]);
+  const wisps = Array.from({ length: 36 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ectoTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); scene.add(sp); return { sp, life: 0, vy: 0 }; });
+  let wispI = 0, wispAcc = 0;
+  gl = { glide, pan: () => { v3.copy(planchette.position).project(camera); return v3.x; }, flare: (k) => { flareAt(k); burn(k); shake = 1; jolt = 1; }, grip: (v) => { gripped = v; },
     dip: () => { dipAt = t0; }, reveal: () => { revealAt = t0; },
     snuff: () => { snuffed = true; candles.forEach((c, i) => c.puffs.forEach((p, k) => { p.t = -k * 0.12 - i * 0.05; })); } };
   scene_el.addEventListener("pointermove", (e) => { const hit = state === "idle" && toWorld(e.clientX, e.clientY); hoverWant = hit && hit.distanceTo(planchette.position) < 0.75 ? 1 : 0; });
@@ -659,6 +713,20 @@ function startGL() {
       planchette.rotation.set(Math.max(-0.12, Math.min(0.12, vel.z * 0.03)), -yaw, Math.max(-0.12, Math.min(0.12, -vel.x * 0.03)));
     }
     pLight.intensity = gripped ? 2.2 + Math.sin(T * 8) * 0.5 : 0.4;
+    if (!reduced) {
+      const spd = Math.hypot(vel.x, vel.z);
+      wispAcc += gripped || state === "listening" ? dt * Math.min(40, spd * 14) : 0;
+      while (wispAcc > 1) {
+        wispAcc -= 1; const w = wisps[wispI++ % wisps.length];
+        w.life = 1; w.vy = 0.25 + Math.random() * 0.3;
+        w.sp.position.set(planchette.position.x + (Math.random() - 0.5) * 0.25, TOP + 0.12, planchette.position.z + (Math.random() - 0.5) * 0.25);
+      }
+      for (const w of wisps) {
+        if (w.life <= 0) { w.sp.material.opacity = 0; continue; }
+        w.life -= dt * 0.8; w.sp.position.y += w.vy * dt; w.sp.position.x += Math.sin(T * 2 + w.vy * 20) * dt * 0.08;
+        w.sp.scale.setScalar(0.25 + (1 - w.life) * 0.7); w.sp.material.opacity = Math.max(0, w.life) * 0.55;
+      }
+    }
     // embers on the board: flash on each letter, then smoulder; the whole answer pulses at the reveal
     emberGlow = Math.max(0, emberGlow - dt * 1.2);
     const rv = t0 - revealAt, revealPulse = rv > 0 && rv < 2.5 ? Math.sin((rv / 2.5) * Math.PI) * 1.6 : 0;

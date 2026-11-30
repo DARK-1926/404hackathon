@@ -31,7 +31,7 @@ you.
 |---|---|
 | Guestbook of the lost | Candles for the lost (stored per device in localStorage) |
 | It knows the way back | URL guesser (keyword and Levenshtein match on each part of the URL) → "Did you mean", then the spirit spells it |
-| Sound, with a mute | Room drone, candle crackle and bell tones synthesized with Web Audio, plus the browser's own voice whispering each letter. **Silent until you press Sound.** |
+| Sound, with a mute | Fully synthesized with Web Audio: a breathing room tone, candle crackle, the planchette scraping the wood, a heartbeat that quickens, panned ghost whispers, a rising bell melody (one note per letter), a ghost choir and a boom at the reveal, plus the browser voice whispering each letter. **Silent on load**; it starts when you click to summon the spirit (or with the Sound button), and the visible mute always wins. |
 | Works offline | A service worker serves the cached 404 page (still with status 404) and the way home when the network is gone |
 | A secret for the curious | The board listens to your keyboard after the séance; the possessed tab |
 | Lost in three languages | EN / हिंदी / ES switch (text, subtitles, whispered voice), which follows your browser language first |
