@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 · This page has passed on · The 404 Séance</title>
+<meta name="description" content="This page doesn't exist. Its spirit is still here: put your hand on the planchette and it will spell out where the page went.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0607">
+<link rel="icon" id="favicon" href="/assets/lantern.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Fraunces:ital,opsz,wght@1,9..144,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="/assets/seance.css">
+</head>
+<body>
+<a class="skip" href="#escape">Skip to the way home</a>
+
+<section class="scene is-intro" id="scene" aria-labelledby="h">
+  <canvas id="gl" class="scene__gl" aria-hidden="true"></canvas>
+  <div class="scene__vignette" aria-hidden="true"></div>
+  <div class="ghost-hand" id="hand" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="top__brand" href="/">The 404 Séance</a>
+    <div class="top__tools">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हि</button>
+        <button type="button" data-lang="es" aria-pressed="false" lang="es">ES</button>
+      </div>
+      <button type="button" class="mute" id="mute" aria-pressed="false">
+        <span class="mute__icon" aria-hidden="true">🔇</span><span class="mute__txt" data-i18n="soundOff">Sound off</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="msg">
+    <p class="msg__code">Error 404</p>
+    <h1 id="h" data-i18n="title">This page has passed on.</h1>
+    <p class="msg__plain"><span data-i18n="plain1">The page</span> <code class="path" id="path">/</code> <span data-i18n="plain2">doesn't exist on this site. The link may be old, or the address has a typo.</span></p>
+    <nav class="escape" id="escape" aria-label="Ways out">
+      <a class="btn btn--home" href="/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span data-i18n="home">Take me home</span></a>
+      <a class="btn btn--guess" id="guessLink" href="/"><span data-i18n="guessPre">Did you mean</span><code id="guessText">/</code><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <button type="button" class="btn btn--ghost" id="back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-i18n="back">Go back</span></button>
+    </nav>
+  </div>
+
+  <p class="subs" id="subs" aria-hidden="true"></p>
+  <p class="sr" id="live" aria-live="polite"></p>
+
+  <div class="dock">
+    <div class="spelled" id="spelledWrap" hidden>
+      <span class="spelled__label" data-i18n="spells">The spirit spells</span>
+      <span class="spelled__word" id="spelled"></span>
+    </div>
+    <button type="button" class="btn btn--ask" id="ask"><svg class="ic ic--flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" fill="currentColor"/></svg><span data-i18n="ask">Ask the spirit where it went</span></button>
+    <a class="btn btn--follow" id="follow" href="/" hidden><span id="followTxt"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <p class="dock__hint" id="hint" data-i18n="hint">Or put your hand on the planchette.</p>
+  </div>
+</section>
+
+<main class="pier" id="pier">
+  <section class="pier__lanterns" aria-labelledby="lanH">
+    <h2 id="lanH" data-i18n="lanH">Candles for the lost</h2>
+    <p class="pier__sub" data-i18n="lanSub">Everyone who got lost here lit a candle for the next one. Light yours (kept on this device).</p>
+    <ul class="lanterns" id="lanterns"></ul>
+    <form class="lanform" id="lanForm">
+      <label for="lanText" data-i18n="lanLabel">Your note for the next lost visitor</label>
+      <div class="lanform__row">
+        <input id="lanText" maxlength="60" autocomplete="off" required>
+        <button class="btn btn--home" type="submit" data-i18n="lanBtn">Light a candle</button>
+      </div>
+      <p class="lanform__status" id="lanStatus" role="status"></p>
+    </form>
+  </section>
+  <section class="pier__log" aria-labelledby="logH">
+    <h2 id="logH"><span data-i18n="logH">Séance log</span> <span id="logCount">0/3</span></h2>
+    <ul class="stamps" id="log"></ul>
+    <p class="pier__sub" data-i18n="logHint">Three things hide here: the spirit's answer, a board that listens, and a candle.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><span data-i18n="foot">Pages that do exist:</span>
+    <a href="/">Home</a> · <a href="/timetable">Timetable</a> · <a href="/lighthouse">Lighthouse</a> · <a href="/about">About</a></p>
+  <p class="foot__small" data-i18n="footSmall">This page is a real HTTP 404. Nothing is tracked. Sound stays off until you turn it on.</p>
+  <p class="foot__small" data-i18n="noGl">If the board doesn't appear, your browser has no WebGL. Every way home above still works.</p>
+</footer>
+
+<script src="/assets/i18n.js"></script>
+<script type="module" src="/assets/seance.js"></script>
+</body>
+</html>

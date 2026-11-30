@@ -1,0 +1,8 @@
+{
+  "name": "port-of-404",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Night Ferry: a haunted harbour-radio 404 page for hack404",
+  "scripts": { "start": "node server.js", "check": "node scripts/check404.mjs" },
+  "license": "MIT"
+}
