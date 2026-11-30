@@ -212,7 +212,38 @@ const sound = (() => {
     if (!on && "speechSynthesis" in window) speechSynthesis.cancel();
     renderMute();
   }
-  return { toggle, bell, swell, scrape, whisper, snuff: () => { if (on && ctx) pop(400, 0.2, 0.6); }, get on() { return on; } };
+  // heartbeat under the possession; it quickens with every letter
+  let heartOn = false, bpm = 62, heartT = null;
+  function thump(at, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(38, at + 0.18);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
+    o.connect(g).connect(master); o.start(at); o.stop(at + 0.3);
+  }
+  function beat() {
+    if (!heartOn) return;
+    if (on && ctx) { const now = ctx.currentTime; thump(now, 0.5); thump(now + 0.2, 0.32); }
+    heartT = setTimeout(beat, 60000 / bpm);
+  }
+  function heart(v) { heartOn = v; clearTimeout(heartT); if (v) { bpm = 62; beat(); } }
+  function quicken() { bpm = Math.min(118, bpm + 10); }
+  function fwoomp() { // the candles flare
+    if (!on || !ctx) return;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf(0.6, false);
+    const f = ctx.createBiquadFilter(); f.type = "lowpass"; const now = ctx.currentTime;
+    f.frequency.setValueAtTime(250, now); f.frequency.exponentialRampToValueAtTime(1600, now + 0.12); f.frequency.exponentialRampToValueAtTime(300, now + 0.5);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.16, now + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+    s.connect(f).connect(g); g.connect(master); g.connect(wet); s.start(now); s.stop(now + 0.6);
+  }
+  function snuffSnd() {
+    if (!on || !ctx) return;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf(1.2, false);
+    const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.4; const now = ctx.currentTime;
+    f.frequency.setValueAtTime(2400, now); f.frequency.exponentialRampToValueAtTime(300, now + 0.9);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.2, now + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+    s.connect(f).connect(g); g.connect(master); g.connect(wet); s.start(now); s.stop(now + 1.2);
+  }
+  return { toggle, bell, swell, scrape, whisper, heart, quicken, fwoomp, snuff: snuffSnd, get on() { return on; } };
 })();
 const ICON_ON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const ICON_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
@@ -301,17 +332,21 @@ let state = "idle"; // idle | possessed | listening | leaving
 let gl = null;      // set if WebGL is up
 const spelledEl = $("#spelled");
 
-async function moveTo(key, dwell = 700) {
+async function go(key) {
   if (gl) await gl.glide(key);
   else await sleep(reduced ? 300 : 900);
-  await sleep(reduced ? 500 : dwell);
 }
-function lightLetter(c) {
-  const b = document.createElement("b"); b.textContent = c; spelledEl.append(b);
-  const scale = [220, 261.6, 293.7, 329.6, 392, 440];
-  sound.bell(scale[c.charCodeAt(0) % scale.length]);
-  sound.whisper(c.toLowerCase());
-  gl?.flare(c);
+// Everything that marks a letter happens on the same frame the planchette lands.
+const SCALE = [220, 261.6, 293.7, 329.6, 392, 440];
+function hit(key) {
+  sound.bell(SCALE[key.charCodeAt(0) % SCALE.length]);
+  sound.fwoomp(); sound.quicken();
+  gl?.flare(key);
+  if (key.length === 1) {
+    sound.whisper(key.toLowerCase());
+    const b = document.createElement("b"); b.textContent = key; spelledEl.append(b);
+    subs.textContent = spelledEl.textContent;
+  }
 }
 async function summon() {
   if (state !== "idle") return;
@@ -319,22 +354,25 @@ async function summon() {
   $("#scene").classList.add("is-possessed");
   $("#ask").hidden = true; $("#hint").hidden = true;
   possessTab(t("possessed"));
-  gl?.grip(true); sound.swell();
+  gl?.grip(true); gl?.dip(); sound.swell(); sound.heart(true);
+  $("#scene").classList.add("is-arriving"); setTimeout(() => $("#scene").classList.remove("is-arriving"), 2400);
   say(t("summon"));
-  await sleep(reduced ? 600 : 1800);
-  await moveTo("YES", 700);
-  gl?.flare("YES");
+  await sleep(reduced ? 600 : 2100);
+  await go("YES"); hit("YES");
+  await sleep(reduced ? 500 : 700);
   $("#spelledWrap").hidden = false;
   const word = wordOf(target);
   subs.className = "subs subs--spirit"; subs.textContent = "";
   for (const c of word) {
-    await moveTo(c, 650);
-    lightLetter(c);
-    subs.textContent = spelledEl.textContent;
+    await go(c); hit(c);
+    await sleep(reduced ? 500 : 620);
   }
   live.textContent = "/" + word.toLowerCase();
+  sound.heart(false);
   sound.whisper(word.toLowerCase(), true);
-  await moveTo("CENTER", 200);
+  gl?.reveal();
+  $("#spelledWrap").classList.add("is-done");
+  await go("CENTER");
   gl?.grip(false);
   $("#scene").classList.remove("is-possessed");
   stamp("answer");
@@ -400,7 +438,23 @@ function startGL() {
   const boardTex = new THREE.CanvasTexture(paintBoard()); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const slab = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.06, TOP, BH + 0.06), new THREE.MeshStandardMaterial({ color: 0x2b1409, roughness: 0.7 }));
   slab.position.y = TOP / 2; scene.add(slab);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.72 }));
+  // the answer burns into the board: an emissive map we paint letters onto as they are spelled
+  const emberCv = document.createElement("canvas"); emberCv.width = TW / 2; emberCv.height = TH / 2;
+  const eg = emberCv.getContext("2d"); eg.fillStyle = "#000"; eg.fillRect(0, 0, emberCv.width, emberCv.height);
+  const emberTex = new THREE.CanvasTexture(emberCv); emberTex.colorSpace = THREE.SRGBColorSpace;
+  const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.72, emissive: 0xff7a2a, emissiveMap: emberTex, emissiveIntensity: 0 });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), boardMat);
+  const SIZE = (k) => (k.length > 1 ? (k === "BYE" ? 92 : 100) : /[A-M]/.test(k) ? 124 : /[N-Z]/.test(k) ? 112 : 82);
+  let emberGlow = 0, emberBase = 0;
+  function burn(k) {
+    const s = SPOTS[k]; if (!s) return;
+    const txt = k === "BYE" ? "GOOD BYE" : k;
+    eg.save(); eg.scale(0.5, 0.5); eg.translate(s.x, s.y); eg.rotate(s.rot);
+    eg.font = "700 " + SIZE(k) + "px Cinzel, Georgia, serif"; eg.textAlign = "center"; eg.textBaseline = "middle";
+    eg.shadowColor = "#ffb066"; eg.shadowBlur = 40; eg.fillStyle = "#ffd9a0";
+    eg.fillText(txt, 0, 0); eg.shadowBlur = 12; eg.fillText(txt, 0, 0);
+    eg.restore(); emberTex.needsUpdate = true; emberGlow = 1; emberBase = 0.9;
+  }
   board.rotation.x = -Math.PI / 2; board.position.y = TOP + 0.001; scene.add(board);
   const spot = (k) => { const s = SPOTS[k]; return new THREE.Vector3((s.x / TW - 0.5) * BW, TOP, (s.y / TH - 0.5) * BH); };
 
@@ -414,6 +468,7 @@ function startGL() {
   })();
   const glowTex = radial([[0, "rgba(255,190,110,.55)"], [0.4, "rgba(255,140,60,.18)"], [1, "rgba(255,120,40,0)"]]);
   const shadowTex = radial([[0, "rgba(0,0,0,.65)"], [1, "rgba(0,0,0,0)"]]);
+  const smokeTex = radial([[0, "rgba(200,190,185,.35)"], [0.5, "rgba(160,150,145,.12)"], [1, "rgba(120,110,110,0)"]]);
 
   // candles
   const candles = [];
@@ -428,7 +483,9 @@ function startGL() {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     glow.scale.set(1.3, 1.3, 1); glow.position.copy(flame.position); scene.add(glow);
     const light = new THREE.PointLight(0xff9d4a, 0, 9, 1.6); light.position.set(x, h + 0.25, z); scene.add(light);
-    candles.push({ flame, glow, light, h, seed: Math.random() * 100, on: 0, base: 4.2 + h * 1.5 });
+    // smoke for when it is snuffed
+    const puffs = Array.from({ length: 7 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 })); sp.position.set(x, h + 0.15, z); scene.add(sp); return { sp, t: -99, dx: (Math.random() - 0.5) * 0.25 }; });
+    candles.push({ flame, glow, light, h, x, z, puffs, seed: Math.random() * 100, on: 0, base: 4.2 + h * 1.5 });
   }
 
   // planchette
@@ -512,7 +569,10 @@ function startGL() {
   function flareAt(key) { if (!SPOTS[key]) return; flare.position.copy(spot(key)).setY(TOP + 0.08); flareT = 1; candles.forEach((c) => (c.kick = 1)); }
   let snuffed = false;
   let shake = 0;
-  gl = { glide, flare: (k) => { flareAt(k); shake = 1; }, grip: (v) => { gripped = v; }, snuff: () => { snuffed = true; } };
+  let dipAt = -99, jolt = 0, revealAt = -99, flaredBack = false;
+  gl = { glide, flare: (k) => { flareAt(k); burn(k); shake = 1; jolt = 1; }, grip: (v) => { gripped = v; },
+    dip: () => { dipAt = t0; }, reveal: () => { revealAt = t0; },
+    snuff: () => { snuffed = true; candles.forEach((c, i) => c.puffs.forEach((p, k) => { p.t = -k * 0.12 - i * 0.05; })); } };
   scene_el.addEventListener("pointermove", (e) => { const hit = state === "idle" && toWorld(e.clientX, e.clientY); hoverWant = hit && hit.distanceTo(planchette.position) < 0.75 ? 1 : 0; });
   let hoverWant = 0;
   // smoothed camera state
@@ -541,16 +601,31 @@ function startGL() {
     shake = Math.max(0, shake - dt * 2.5);
     camera.position.copy(camPos).add(v3.set((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
     camera.lookAt(camLook);
-    // candles light one by one, then flicker
+    // candles light one by one, then flicker; they dip when the spirit arrives and lean toward the planchette
+    const dd = t0 - dipAt;
+    const dipMul = reduced || dd < 0 || dd > 2.2 ? 1 : dd < 1.5 ? 1 - 0.88 * Math.sin((dd / 1.5) * Math.PI / 2) : 0.12 + 0.88 * ((dd - 1.5) / 0.7);
+    if (!flaredBack && dd > 2.1 && dd < 5) { flaredBack = true; candles.forEach((c) => (c.kick = 1.2)); sound.fwoomp(); shake = 0.8; }
+    const pv = Math.hypot(vel.x, vel.z);
     candles.forEach((c, i) => {
       if (snuffed) c.on = Math.max(0, c.on - dt * 4);
-      else c.on = reduced ? 1 : Math.min(1, Math.max(0, (t0 - 0.6 - i * 0.35) / 0.7));
+      else c.on = (reduced ? 1 : Math.min(1, Math.max(0, (t0 - 0.6 - i * 0.35) / 0.7))) * dipMul;
+      c.puffs.forEach((p) => {
+        if (p.t < -50) return;
+        p.t += dt;
+        if (p.t < 0) return;
+        const k = p.t / 2.6; if (k > 1) { p.sp.material.opacity = 0; return; }
+        p.sp.position.set(c.x + p.dx * k + Math.sin(p.t * 3) * 0.05, c.h + 0.15 + k * 1.6, c.z);
+        p.sp.scale.setScalar(0.15 + k * 0.9); p.sp.material.opacity = (1 - k) * 0.7;
+      });
       c.kick = Math.max(0, (c.kick || 0) - dt * 1.5);
       const fl = reduced ? 1 : 0.86 + Math.sin(T * 9 + c.seed) * 0.05 + Math.sin(T * 23 + c.seed * 2) * 0.04 + (Math.random() - 0.5) * 0.06;
       c.light.intensity = c.base * c.on * (fl + c.kick * 0.9);
       c.flame.material.opacity = c.on; c.glow.material.opacity = c.on * (0.6 + c.kick * 0.4);
       c.flame.scale.set(0.13 * (1 + c.kick * 0.4), 0.28 * fl * (1 + c.kick * 0.6), 1);
-      c.flame.position.x = CANDLES[i][0] + (reduced ? 0 : Math.sin(T * 3 + c.seed) * 0.012 + c.kick * Math.sin(T * 40) * 0.02);
+      const lx = planchette.position.x - c.x, lz = planchette.position.z - c.z, ln = Math.hypot(lx, lz) || 1;
+      const lean = reduced ? 0 : Math.min(0.06, pv * 0.02) / Math.max(1, ln * 0.6);
+      c.flame.position.x = c.x + (reduced ? 0 : Math.sin(T * 3 + c.seed) * 0.012 + c.kick * Math.sin(T * 40) * 0.02) + (lx / ln) * lean;
+      c.flame.position.z = c.z + (lz / ln) * lean;
     });
     // planchette
     if (!reduced) {
@@ -584,6 +659,12 @@ function startGL() {
       planchette.rotation.set(Math.max(-0.12, Math.min(0.12, vel.z * 0.03)), -yaw, Math.max(-0.12, Math.min(0.12, -vel.x * 0.03)));
     }
     pLight.intensity = gripped ? 2.2 + Math.sin(T * 8) * 0.5 : 0.4;
+    // embers on the board: flash on each letter, then smoulder; the whole answer pulses at the reveal
+    emberGlow = Math.max(0, emberGlow - dt * 1.2);
+    const rv = t0 - revealAt, revealPulse = rv > 0 && rv < 2.5 ? Math.sin((rv / 2.5) * Math.PI) * 1.6 : 0;
+    boardMat.emissiveIntensity = snuffed ? Math.max(0, boardMat.emissiveIntensity - dt * 2) : emberBase * (0.75 + (reduced ? 0 : Math.sin(T * 2.3) * 0.15)) + emberGlow * 2.2 + revealPulse;
+    jolt = Math.max(0, jolt - dt * 5);
+    const jy = Math.sin(jolt * Math.PI) * 0.025; board.position.y = TOP + 0.001 + jy; slab.position.y = TOP / 2 + jy;
     flareT = Math.max(0, flareT - dt * 0.9); flare.material.opacity = flareT; flare.scale.setScalar(0.9 + (1 - flareT) * 0.8);
     // dust drift
     const p = dGeo.attributes.position.array;
