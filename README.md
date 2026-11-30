@@ -44,7 +44,13 @@ you.
 - Our own code is about 50 KB. three.js (~170 KB gzipped) loads after the page is already usable.
 
 ## How the HTTP 404 works
-- **Vercel (deploy):** a static site with `public/` as the output directory. Vercel serves `public/404.html` **with status 404** for any path that doesn't match a file, shallow or nested. There are no rewrites or catch-alls, so missing routes are never turned into 200.
+- **Vercel (deploy):** a static site with `public/` as the output directory. `vercel.json` routes are applied in order:
+  1. `/404` and `/404.html` → the séance with status **404**.
+  2. The three real pages get clean URLs.
+  3. Real files are served.
+  4. *Everything else* (shallow or nested) → `404.html` with status **404**.
+
+  There is no SPA catch-all, so a missing route can never come back as 200.
 - **Local:** `server.js` (Node, no dependencies) serves real files with 200 and *everything else* with `404.html` and status **404**.
 - Every asset uses an absolute path (`/assets/...`), so `/deep/lost/page` loads styles and scripts correctly.
 
@@ -96,6 +102,6 @@ public/assets/i18n.js    EN / HI / ES strings
 public/sw.js             offline fallback
 public/*.html            the real pages (/, /timetable, /lighthouse, /about)
 server.js                local server with a real 404
-vercel.json              clean URLs, static output
+vercel.json              routes: real pages, then a 404-status catch-all
 scripts/check404.mjs     status-code gate check
 ```

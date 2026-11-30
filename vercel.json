@@ -1,6 +1,10 @@
 {
-  "cleanUrls": true,
-  "trailingSlash": false,
   "outputDirectory": "public",
-  "headers": [{ "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  "routes": [
+    { "src": "/sw.js", "headers": { "Cache-Control": "no-cache" }, "continue": true },
+    { "src": "/404(?:[.]html)?", "status": 404, "dest": "/404.html" },
+    { "src": "/(timetable|lighthouse|about)/?", "dest": "/$1.html" },
+    { "handle": "filesystem" },
+    { "src": "/.*", "status": 404, "dest": "/404.html" }
+  ]
 }
