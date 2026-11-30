@@ -458,8 +458,8 @@ $("#follow").addEventListener("click", (e) => {
   if (reduced) return;
   e.preventDefault(); state = "leaving";
   document.body.classList.add("is-leaving"); gl?.snuff(); sound.snuff(); sound.swell(); gl?.pull();
-  try { sessionStorage.setItem("arrive", "1"); } catch {}
-  setTimeout(() => (location.href = $("#follow").href), gl ? 2150 : 700);
+  try { sessionStorage.setItem("arrive", "wake"); } catch {}
+  setTimeout(() => (location.href = $("#follow").href), gl ? 2900 : 700);
 });
 
 /* ================= 10. WebGL: the room ================= */
@@ -736,7 +736,7 @@ function startGL() {
         v3.copy(lens).project(camera);
         document.body.style.setProperty("--px", ((v3.x + 1) / 2 * 100).toFixed(1) + "%");
         document.body.style.setProperty("--py", ((1 - v3.y) / 2 * 100).toFixed(1) + "%");
-        if (u > 1.45) document.body.classList.add("is-portal");
+        if (u > 1.1) document.body.classList.add("is-sleeping");
       }
     }
     // smooth, decaying shake (no random jitter)

@@ -215,3 +215,15 @@ kbd { border: 1px solid var(--bone-dim); padding: 0 5px; border-radius: 3px; fon
 .arrive::after { content: ""; position: fixed; inset: 0; z-index: 50; background: #fffaf0; pointer-events: none; animation: arriveFade 1.5s ease-out forwards; }
 @keyframes arriveFade { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .arrive::after { display: none; } }
+
+/* waking up on the right page: eyelids open, the room comes into focus */
+.arrive::after { display: none; }
+.arrive::before { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: linear-gradient(#000 0 0) top / 100% 50% no-repeat, linear-gradient(#000 0 0) bottom / 100% 50% no-repeat;
+  animation: wakeLids 2.2s cubic-bezier(.4,0,.2,1) forwards; }
+@keyframes wakeLids {
+  0% { background-size: 100% 50%, 100% 50%; } 30% { background-size: 100% 30%, 100% 30%; } 42% { background-size: 100% 48%, 100% 48%; }
+  65% { background-size: 100% 14%, 100% 14%; } 76% { background-size: 100% 24%, 100% 24%; } 100% { background-size: 100% 0%, 100% 0%; } }
+.arrive .mast, .arrive main, .arrive .foot { animation: wakeBlur 2.6s ease-out both; }
+@keyframes wakeBlur { 0% { filter: blur(10px); opacity: .6; transform: rotate(-1.5deg) scale(1.03); } 70% { filter: blur(2px); } 100% { filter: none; opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .arrive::before { display: none; } .arrive .mast, .arrive main, .arrive .foot { animation: none; } }
